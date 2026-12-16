@@ -1,117 +1,227 @@
+"""Process and display SpeciesNet wildlife predictions."""
+
 import json
+import sys
 from pathlib import Path
 
-total_images = 0
-unclassified_images = 0
-fully_classified_images = 0
-partially_classified_images = 0
-blank_images = 0
-failed_images = 0
-no_detection_images = 0
+PREDICTIONS_PATH = Path("./output/predictions.json")
 
-total_detections = 0
-classified_detections = 0
-unclassified_detections = 0
-blank_detections = 0
 
-predictions_path = Path('./output/predictions.json')
-with open(predictions_path, 'r') as f:
-    data = json.load(f)
+def load_predictions(filepath):
+    path = Path(filepath)
+    with open(path, "r") as f:
+        data = json.load(f)
+    return data["predictions"]
 
-predictions = data['predictions']
 
-print('{:=^50}'.format(''))
-print('{:^50}'.format('TRAIL AI'))
-print('{:=^50}'.format(''))
-print()
+def extract_taxonomy(classification):
+    if not classification:
+        return None
 
-for prediction in predictions:
-    total_images += 1
-    local_classified_detections = 0
-    local_blank_detections = 0
+    classification_list = classification.split(";")
+    taxonomy = {}
+    taxonomy["common_name"] = classification_list[6]
+    taxonomy["class"] = classification_list[1]
+    taxonomy["order"] = classification_list[2]
+    taxonomy["family"] = classification_list[3]
+    taxonomy["genus"] = classification_list[4]
+    taxonomy["species"] = classification_list[5]
+    return taxonomy
 
-    print('Image:', Path(prediction['filepath']).name)
 
-    detections = prediction.get('detections', [])
-    if prediction.get('failures'):
-        failed_images += 1
-        print('\tStatus: Failed')
-        print('\tReason:', ', '.join(prediction['failures']))
-        continue
+def process_detection(detection):
+    processed_detection = {}
+    processed_detection["detection_confidence"] = detection.get("conf")
+    classification = detection.get("processed_classification")
 
-    if len(detections) == 0:
-        no_detection_images += 1
-        print('\tStatus: No Detections')
-        continue
+    if not classification:
+        processed_detection["status"] = "unclassified"
+        processed_detection["taxonomy"] = None
+        processed_detection["classification_confidence"] = None
+        return processed_detection
+
+    processed_detection["taxonomy"] = extract_taxonomy(classification.get("class"))
+    processed_detection["classification_confidence"] = classification.get("score")
+
+    if processed_detection["taxonomy"].get("common_name") == "blank":
+        processed_detection["status"] = "blank"
+        return processed_detection
+
+    if processed_detection["taxonomy"].get("common_name") == "no cv result":
+        processed_detection["status"] = "unclassified"
+        return processed_detection
+
+    processed_detection["status"] = "classified"
+    return processed_detection
+
+
+def determine_image_status(detections, failures):
+    if failures:
+        return "failed"
+
+    if not detections:
+        return "no_detections"
+
+    classified = 0
+    blank = 0
 
     for detection in detections:
-        total_detections += 1
+        if detection["status"] == "classified":
+            classified += 1
+        elif detection["status"] == "blank":
+            blank += 1
 
-        if not detection.get('processed_classification'):
-            unclassified_detections += 1
-            continue
-
-        detection_info = detection['processed_classification'].get('class').split(';')
-
-        if detection_info[-1] == 'blank':
-            blank_detections += 1
-            local_blank_detections += 1
-            continue
-
-        if detection_info[-1] == 'no cv result':
-            unclassified_detections += 1
-            continue
-
-        print('\tSpecies:', detection_info[-1].title())
-
-        if detection_info[2] == '':
-            print('\tOrder: Unknown')
-        else:
-            print('\tOrder:', detection_info[2].title())
-
-        print('\tDetection Confidence: {:.2%}'.format(detection['conf']))
-        print('\tClassification Confidence: {:.2%}'.format(detection['processed_classification'].get('score')))
-        classified_detections += 1
-        local_classified_detections += 1
-        print()
-
-    if local_classified_detections == len(detections):
-        fully_classified_images += 1
-        print('\tStatus: Fully Classified')
-        print()
-    elif local_blank_detections == len(detections):
-        print('\tStatus: Blank')
-        print()
-        blank_images += 1
-    elif local_classified_detections == 0:
-        print('\tStatus: Unclassified')
-        print()
-        unclassified_images += 1
+    if classified == len(detections):
+        return "fully_classified"
+    elif blank == len(detections):
+        return "blank"
+    elif classified > 0:
+        return "partially_classified"
     else:
-        print('\tStatus: Partially Classified')
-        print()
-        partially_classified_images += 1
+        return "unclassified"
 
-assert total_images == fully_classified_images + partially_classified_images + unclassified_images + blank_images + no_detection_images + failed_images, 'total_images != total of image types'
-assert total_detections == classified_detections + unclassified_detections + blank_detections, 'total_detections != total of detection types'
-print()
-print('{:=^50}'.format(''))
-print('{:^50}'.format('SUMMARY'))
-print('{:=^50}'.format(''))
-print()
-print('\tIMAGES')
-print('\t\tTotal:', total_images)
-print('\t\tFully Classified:', fully_classified_images)
-print('\t\tPartially Classified:', partially_classified_images)
-print('\t\tUnclassified:', unclassified_images)
-print('\t\tBlank:', blank_images)
-print('\t\tNo Detections:', no_detection_images)
-print('\t\tFailed:', failed_images)
-print()
-print('\tDETECTIONS')
-print('\t\tTotal:', total_detections)
-print('\t\tClassified:', classified_detections)
-print('\t\tUnclassified:', unclassified_detections)
-print('\t\tBlank:', blank_detections)
-print()
-print('{:=^50}'.format(''))
+
+def process_image(prediction):
+    image = {}
+    image["detections"] = []
+    image["filepath"] = prediction["filepath"]
+    image["filename"] = Path(image["filepath"]).name
+
+    image["failures"] = prediction.get("failures", [])
+
+    if image["failures"]:
+        image["status"] = "failed"
+        return image
+
+    for detection in prediction.get("detections", []):
+        image["detections"].append(process_detection(detection))
+
+    image["status"] = determine_image_status(image["detections"], image["failures"])
+
+    return image
+
+
+def calculate_statistics(images):
+    stats = {
+        "images": {
+            "total": 0,
+            "fully_classified": 0,
+            "partially_classified": 0,
+            "unclassified": 0,
+            "blank": 0,
+            "no_detections": 0,
+            "failed": 0,
+        },
+        "detections": {
+            "total": 0,
+            "classified": 0,
+            "unclassified": 0,
+            "blank": 0,
+        },
+    }
+
+    for image in images:
+        stats["images"]["total"] += 1
+        stats["images"][image["status"]] += 1
+
+        for detection in image.get("detections"):
+            stats["detections"]["total"] += 1
+            stats["detections"][detection["status"]] += 1
+
+    assert (
+        stats["images"]["total"]
+        == stats["images"]["fully_classified"]
+        + stats["images"]["partially_classified"]
+        + stats["images"]["unclassified"]
+        + stats["images"]["blank"]
+        + stats["images"]["no_detections"]
+        + stats["images"]["failed"]
+    ), "total_images != total of image types"
+    assert (
+        stats["detections"]["total"]
+        == stats["detections"]["classified"]
+        + stats["detections"]["unclassified"]
+        + stats["detections"]["blank"]
+    ), "total_detections != total of detection types"
+
+    return stats
+
+
+def display_image(image):
+    print("Image:", image.get("filename"))
+
+    status = image["status"].replace("_", " ")
+    print("\tStatus:", status.capitalize())
+
+    if image.get("failures"):
+        print("\tFailures:")
+        for failure in image.get("failures"):
+            print("\t\t", failure)
+
+    for detection in image.get("detections", []):
+        if detection["status"] != "classified":
+            continue
+
+        taxonomy = detection.get("taxonomy")
+
+        print("\tSpecies:", taxonomy.get("common_name").title())
+        print("\tOrder:", taxonomy.get("order").title() or "Unknown")
+        print(
+            "\tDetection Confidence: {:.2%}".format(
+                detection.get("detection_confidence")
+            )
+        )
+        print(
+            "\tClassification Confidence: {:.2%}".format(
+                detection.get("classification_confidence")
+            )
+        )
+        print()
+
+
+def display_summary(statistics):
+    print()
+    print("{:=^50}".format(""))
+    print("{:^50}".format("SUMMARY"))
+    print("{:=^50}".format(""))
+    print()
+    print("\tIMAGES")
+    print("\t\tTotal:", statistics["images"]["total"])
+    print("\t\tFully Classified:", statistics["images"]["fully_classified"])
+    print("\t\tPartially Classified:", statistics["images"]["partially_classified"])
+    print("\t\tUnclassified:", statistics["images"]["unclassified"])
+    print("\t\tBlank:", statistics["images"]["blank"])
+    print("\t\tNo Detections:", statistics["images"]["no_detections"])
+    print("\t\tFailed:", statistics["images"]["failed"])
+    print()
+    print("\tDETECTIONS")
+    print("\t\tTotal:", statistics["detections"]["total"])
+    print("\t\tClassified:", statistics["detections"]["classified"])
+    print("\t\tUnclassified:", statistics["detections"]["unclassified"])
+    print("\t\tBlank:", statistics["detections"]["blank"])
+    print()
+    print("{:=^50}".format(""))
+
+
+def main():
+    prediction_data = load_predictions(PREDICTIONS_PATH)
+    images = []
+
+    for prediction in prediction_data:
+        images.append(process_image(prediction))
+
+    statistics = calculate_statistics(images)
+
+    print("{:=^50}".format(""))
+    print("{:^50}".format("TRAIL AI"))
+    print("{:=^50}".format(""))
+    print()
+
+    for image in images:
+        display_image(image)
+
+    display_summary(statistics)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
