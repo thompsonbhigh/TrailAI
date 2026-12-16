@@ -1,0 +1,18 @@
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Image data
+input/
+output/
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+
+# Environment variables
+.env
