@@ -2,34 +2,63 @@
 
 import json
 import sys
+from dataclasses import dataclass, field
+from enum import StrEnum
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
-type Taxonomy = dict[str, str]
 
-Detection = TypedDict(
-    "Detection",
-    {
-        "status": str,
-        "taxonomy": Taxonomy | None,
-        "detection_confidence": float | None,
-        "classification_confidence": float | None,
-    },
-)
+class DetectionStatus(StrEnum):
+    CLASSIFIED = "classified"
+    UNCLASSIFIED = "unclassified"
+    BLANK = "blank"
 
-ImagePrediction = TypedDict(
-    "ImagePrediction",
-    {
-        "filepath": str,
-        "filename": str,
-        "status": str,
-        "detections": list[Detection],
-        "failures": list[str],
-    },
-)
+
+class ImageStatus(StrEnum):
+    FULLY_CLASSIFIED = "fully_classified"
+    PARTIALLY_CLASSIFIED = "partially_classified"
+    UNCLASSIFIED = "unclassified"
+    BLANK = "blank"
+    NO_DETECTIONS = "no_detections"
+    FAILED = "failed"
+
+
+@dataclass
+class Taxonomy:
+    taxonomic_class: str
+    order: str
+    family: str
+    genus: str
+    species: str
+    common_name: str
+
+
+@dataclass
+class Detection:
+    status: DetectionStatus = DetectionStatus.UNCLASSIFIED
+    taxonomy: Taxonomy | None = None
+    detection_confidence: float | None = None
+    classification_confidence: float | None = None
+
+
+@dataclass
+class ImagePrediction:
+    filepath: Path
+    status: ImageStatus = ImageStatus.UNCLASSIFIED
+    detections: list[Detection] = field(default_factory=list)
+    failures: list[str] = field(default_factory=list)
+
+    @property
+    def filename(self) -> str:
+        return self.filepath.name
+
 
 Statistics = TypedDict(
-    "Statistics", {"images": dict[str, int], "detections": dict[str, int]}
+    "Statistics",
+    {
+        "images": dict[ImageStatus | Literal["total"], int],
+        "detections": dict[DetectionStatus | Literal["total"], int],
+    },
 )
 
 RawClassification = TypedDict(
@@ -96,108 +125,93 @@ def extract_taxonomy(classification: str) -> Taxonomy:
     """Extract taxonomic information from a classification string."""
 
     classification_list = classification.split(";")
-    taxonomy = {}
-    taxonomy["common_name"] = classification_list[6]
-    taxonomy["class"] = classification_list[1]
-    taxonomy["order"] = classification_list[2]
-    taxonomy["family"] = classification_list[3]
-    taxonomy["genus"] = classification_list[4]
-    taxonomy["species"] = classification_list[5]
+    taxonomy = Taxonomy(
+        taxonomic_class=classification_list[1],
+        order=classification_list[2],
+        family=classification_list[3],
+        genus=classification_list[4],
+        species=classification_list[5],
+        common_name=classification_list[6],
+    )
     return taxonomy
 
 
 def process_detection(detection: RawDetection) -> Detection:
     """Format detection information from a given detection dictionary."""
 
-    detection_confidence = detection.get("conf")
+    processed_detection = Detection()
+
+    processed_detection.detection_confidence = detection.get("conf")
     classification = detection.get("processed_classification")
 
     if not classification:
-        return {
-            "status": "unclassified",
-            "taxonomy": None,
-            "detection_confidence": detection_confidence,
-            "classification_confidence": None,
-        }
+        processed_detection.status = DetectionStatus.UNCLASSIFIED
+        return processed_detection
 
-    taxonomy = extract_taxonomy(classification.get("class"))
-    classification_confidence = classification.get("score")
-    status = "classified"
+    processed_detection.taxonomy = extract_taxonomy(
+        classification.get("class")
+    )
+    processed_detection.classification_confidence = classification.get("score")
+    processed_detection.status = DetectionStatus.CLASSIFIED
 
-    if taxonomy.get("common_name") == "blank":
-        status = "blank"
+    if processed_detection.taxonomy.common_name == "blank":
+        processed_detection.status = DetectionStatus.BLANK
 
-    elif taxonomy.get("common_name") == "no cv result":
-        status = "unclassified"
+    elif processed_detection.taxonomy.common_name == "no cv result":
+        processed_detection.status = DetectionStatus.UNCLASSIFIED
 
-    return {
-        "status": status,
-        "taxonomy": taxonomy,
-        "detection_confidence": detection_confidence,
-        "classification_confidence": classification_confidence,
-    }
+    return processed_detection
 
 
 def determine_image_status(
     detections: list[Detection], failures: list[str]
-) -> str:
+) -> ImageStatus:
     """Determine status of an image given its detections and failures."""
 
     if failures:
-        return "failed"
+        return ImageStatus.FAILED
 
     if not detections:
-        return "no_detections"
+        return ImageStatus.NO_DETECTIONS
 
     classified = 0
     blank = 0
 
     for detection in detections:
-        if detection["status"] == "classified":
+        if detection.status == DetectionStatus.CLASSIFIED:
             classified += 1
-        elif detection["status"] == "blank":
+        elif detection.status == DetectionStatus.BLANK:
             blank += 1
 
     if classified == len(detections):
-        return "fully_classified"
+        return ImageStatus.FULLY_CLASSIFIED
     elif blank == len(detections):
-        return "blank"
+        return ImageStatus.BLANK
     elif classified > 0:
-        return "partially_classified"
+        return ImageStatus.PARTIALLY_CLASSIFIED
     else:
-        return "unclassified"
+        return ImageStatus.UNCLASSIFIED
 
 
 def process_image(prediction: RawPrediction) -> ImagePrediction:
     """Format an image from prediction information."""
 
-    detections: list[Detection] = []
-    filepath = prediction["filepath"]
-    filename = Path(filepath).name
+    processed_image = ImagePrediction(filepath=Path(prediction["filepath"]))
 
-    failures = prediction.get("failures", [])
+    processed_image.failures = prediction.get("failures", [])
 
-    if failures:
-        return {
-            "filepath": filepath,
-            "filename": filename,
-            "status": "failed",
-            "detections": detections,
-            "failures": failures,
-        }
+    if processed_image.failures:
+        processed_image.status = ImageStatus.FAILED
+        return processed_image
 
     for detection in prediction.get("detections", []):
-        detections.append(process_detection(detection))
+        processed_image.detections.append(process_detection(detection))
 
-    status = determine_image_status(detections, failures)
+    processed_image.status = determine_image_status(
+        processed_image.detections, processed_image.failures
+    )
 
-    return {
-        "filepath": filepath,
-        "filename": filename,
-        "status": status,
-        "detections": detections,
-        "failures": failures,
-    }
+    return processed_image
 
 
 def calculate_statistics(images: list[ImagePrediction]) -> Statistics:
@@ -206,43 +220,43 @@ def calculate_statistics(images: list[ImagePrediction]) -> Statistics:
     stats: Statistics = {
         "images": {
             "total": 0,
-            "fully_classified": 0,
-            "partially_classified": 0,
-            "unclassified": 0,
-            "blank": 0,
-            "no_detections": 0,
-            "failed": 0,
+            ImageStatus.FULLY_CLASSIFIED: 0,
+            ImageStatus.PARTIALLY_CLASSIFIED: 0,
+            ImageStatus.UNCLASSIFIED: 0,
+            ImageStatus.BLANK: 0,
+            ImageStatus.NO_DETECTIONS: 0,
+            ImageStatus.FAILED: 0,
         },
         "detections": {
             "total": 0,
-            "classified": 0,
-            "unclassified": 0,
-            "blank": 0,
+            DetectionStatus.CLASSIFIED: 0,
+            DetectionStatus.UNCLASSIFIED: 0,
+            DetectionStatus.BLANK: 0,
         },
     }
 
     for image in images:
         stats["images"]["total"] += 1
-        stats["images"][image["status"]] += 1
+        stats["images"][image.status] += 1
 
-        for detection in image.get("detections"):
+        for detection in image.detections:
             stats["detections"]["total"] += 1
-            stats["detections"][detection["status"]] += 1
+            stats["detections"][detection.status] += 1
 
     assert (
         stats["images"]["total"]
-        == stats["images"]["fully_classified"]
-        + stats["images"]["partially_classified"]
-        + stats["images"]["unclassified"]
-        + stats["images"]["blank"]
-        + stats["images"]["no_detections"]
-        + stats["images"]["failed"]
+        == stats["images"][ImageStatus.FULLY_CLASSIFIED]
+        + stats["images"][ImageStatus.PARTIALLY_CLASSIFIED]
+        + stats["images"][ImageStatus.UNCLASSIFIED]
+        + stats["images"][ImageStatus.BLANK]
+        + stats["images"][ImageStatus.NO_DETECTIONS]
+        + stats["images"][ImageStatus.FAILED]
     ), "total_images != total of image types"
     assert (
         stats["detections"]["total"]
-        == stats["detections"]["classified"]
-        + stats["detections"]["unclassified"]
-        + stats["detections"]["blank"]
+        == stats["detections"][DetectionStatus.CLASSIFIED]
+        + stats["detections"][DetectionStatus.UNCLASSIFIED]
+        + stats["detections"][DetectionStatus.BLANK]
     ), "total_detections != total of detection types"
 
     return stats
@@ -251,34 +265,32 @@ def calculate_statistics(images: list[ImagePrediction]) -> Statistics:
 def display_image(image: ImagePrediction) -> None:
     """Display image information in a readable format."""
 
-    print("Image:", image.get("filename"))
+    print("Image:", image.filename)
 
-    status = image["status"].replace("_", " ")
+    status = image.status.replace("_", " ")
     print("\tStatus:", status.capitalize())
 
-    if image.get("failures"):
+    if image.failures:
         print("\tFailures:")
-        for failure in image.get("failures"):
+        for failure in image.failures:
             print("\t\t", failure)
 
-    for detection in image.get("detections", []):
-        if detection["status"] != "classified":
+    for detection in image.detections:
+        if detection.status != DetectionStatus.CLASSIFIED:
             continue
 
-        taxonomy: Taxonomy | None = detection.get("taxonomy")
-
-        if taxonomy is None:
+        if detection.taxonomy is None:
             continue
 
-        print("\tSpecies:", taxonomy["common_name"].title())
-        print("\tOrder:", taxonomy["order"].title() or "Unknown")
+        print("\tSpecies:", detection.taxonomy.common_name.title())
+        print("\tOrder:", detection.taxonomy.order.title() or "Unknown")
         print(
             "\tDetection Confidence:",
-            format_confidence(detection.get("detection_confidence")),
+            format_confidence(detection.detection_confidence),
         )
         print(
             "\tClassification Confidence:",
-            format_confidence(detection.get("classification_confidence")),
+            format_confidence(detection.classification_confidence),
         )
         print()
 
@@ -293,21 +305,31 @@ def display_summary(statistics: Statistics) -> None:
     print()
     print("\tIMAGES")
     print("\t\tTotal:", statistics["images"]["total"])
-    print("\t\tFully Classified:", statistics["images"]["fully_classified"])
+    print(
+        "\t\tFully Classified:",
+        statistics["images"][ImageStatus.FULLY_CLASSIFIED],
+    )
     print(
         "\t\tPartially Classified:",
-        statistics["images"]["partially_classified"],
+        statistics["images"][ImageStatus.PARTIALLY_CLASSIFIED],
     )
-    print("\t\tUnclassified:", statistics["images"]["unclassified"])
-    print("\t\tBlank:", statistics["images"]["blank"])
-    print("\t\tNo Detections:", statistics["images"]["no_detections"])
-    print("\t\tFailed:", statistics["images"]["failed"])
+    print("\t\tUnclassified:", statistics["images"][ImageStatus.UNCLASSIFIED])
+    print("\t\tBlank:", statistics["images"][ImageStatus.BLANK])
+    print(
+        "\t\tNo Detections:", statistics["images"][ImageStatus.NO_DETECTIONS]
+    )
+    print("\t\tFailed:", statistics["images"][ImageStatus.FAILED])
     print()
     print("\tDETECTIONS")
     print("\t\tTotal:", statistics["detections"]["total"])
-    print("\t\tClassified:", statistics["detections"]["classified"])
-    print("\t\tUnclassified:", statistics["detections"]["unclassified"])
-    print("\t\tBlank:", statistics["detections"]["blank"])
+    print(
+        "\t\tClassified:", statistics["detections"][DetectionStatus.CLASSIFIED]
+    )
+    print(
+        "\t\tUnclassified:",
+        statistics["detections"][DetectionStatus.UNCLASSIFIED],
+    )
+    print("\t\tBlank:", statistics["detections"][DetectionStatus.BLANK])
     print()
     print("{:=^50}".format(""))
 
