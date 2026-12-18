@@ -148,3 +148,42 @@ def prediction() -> RawPrediction:
         ],
         "model_version": "4.0.3a",
     }
+
+
+@pytest.fixture
+def invalid_prediction() -> dict[str, object]:
+    return {
+        "filepath": "input/1159.jpg",
+        "detections": [
+            {
+                "label": "animal",
+                "bbox": [0.7188, 0.8047, 0.1196, 0.1309],
+                "raw_classifications": {
+                    "classes": [
+                        "1db1c6e2-2ea9-45a6-ab69-a730133298eb;mammalia;rodentia;sciuridae;tamias;striatus;eastern chipmunk",
+                        "e4d1e892-0e4b-475a-a8ac-b5c3502e0d55;mammalia;rodentia;sciuridae;;;sciuridae family",
+                    ],
+                },
+                "processed_classification": {
+                    "class": "1db1c6e2-2ea9-45a6-ab69-a730133298eb;mammalia;rodentia;sciuridae;tamias;striatus;eastern chipmunk",
+                    "score": 0.9674,
+                    "source": "classifier",
+                },
+            },
+            {
+                "category": "1",
+                "conf": 0.0106,
+                "bbox": [0.2051, 0.6595, 0.1108, 0.1113],
+            },
+            {
+                "category": "1",
+                "label": "animal",
+                "bbox": [0.5225, 0.4434, 0.0576, 0.1022],
+                "processed_classification": {
+                    "class": "1f689929-883d-4dae-958c-3d57ab5b6c16;;;;;;animal",
+                    "source": "detector",
+                },
+            },
+        ],
+        "model_version": "4.0.3a",
+    }
