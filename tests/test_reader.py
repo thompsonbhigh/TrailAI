@@ -13,21 +13,15 @@ from trailai.reader import (
     "example_speciesnet_output, fixture_list",
     [
         (
-            SpeciesNetOutput(
-                info={"format_version": "20261015"}, predictions=[]
-            ),
+            SpeciesNetOutput(info={"format_version": "20261015"}, predictions=[]),
             ["prediction"],
         ),
         (
-            SpeciesNetOutput(
-                info={"format_version": "20261015"}, predictions=[]
-            ),
+            SpeciesNetOutput(info={"format_version": "20261015"}, predictions=[]),
             [],
         ),
         (
-            SpeciesNetOutput(
-                info={"format_version": "20261015"}, predictions=[]
-            ),
+            SpeciesNetOutput(info={"format_version": "20261015"}, predictions=[]),
             ["prediction", "failed_image"],
         ),
     ],

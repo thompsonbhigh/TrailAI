@@ -119,13 +119,8 @@ def test_display_image(
         assert detection.taxonomy is not None
         assert detection.taxonomy.common_name.title() in captured.out
         assert detection.taxonomy.order.title() in captured.out
-        assert (
-            format_confidence(detection.detection_confidence) in captured.out
-        )
-        assert (
-            format_confidence(detection.classification_confidence)
-            in captured.out
-        )
+        assert format_confidence(detection.detection_confidence) in captured.out
+        assert format_confidence(detection.classification_confidence) in captured.out
 
 
 def test_display_failed_image(capsys: pytest.CaptureFixture[str]) -> None:

@@ -1,20 +1,28 @@
 """Process and display SpeciesNet wildlife predictions."""
 
 import sys
-from pathlib import Path
 
+from trailai.cli import parse_arguments
 from trailai.display import display_image, display_summary
 from trailai.processing import process_image
 from trailai.reader import load_predictions
 from trailai.statistics import calculate_statistics
 
-PREDICTIONS_PATH = Path("./output/predictions.json")
-
 
 def main() -> int:
     """Run the TrailAI prediction processing pipeline."""
 
-    prediction_data = load_predictions(PREDICTIONS_PATH)
+    args = parse_arguments()
+
+    if args.input:
+        print("Input:", args.input)
+        print("Output:", args.output)
+        print("Country:", args.country)
+        print("State:", args.state)
+
+        return 0
+
+    prediction_data = load_predictions(args.predictions)
     images = []
 
     for prediction in prediction_data:

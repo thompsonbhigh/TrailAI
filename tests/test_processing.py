@@ -19,9 +19,7 @@ from trailai.reader import RawDetection, RawPrediction
 
 
 class TestExtractTaxonomy:
-    def test_extract_taxonomy(
-        self, classified_detection: RawDetection
-    ) -> None:
+    def test_extract_taxonomy(self, classified_detection: RawDetection) -> None:
         taxonomy: Taxonomy = extract_taxonomy(
             classified_detection["processed_classification"]["class"]
         )
@@ -33,9 +31,7 @@ class TestExtractTaxonomy:
         assert taxonomy.species == "striatus"
         assert taxonomy.common_name == "eastern chipmunk"
 
-    def test_extract_empty_taxonomy(
-        self, blank_detection: RawDetection
-    ) -> None:
+    def test_extract_empty_taxonomy(self, blank_detection: RawDetection) -> None:
         taxonomy: Taxonomy = extract_taxonomy(
             blank_detection["processed_classification"]["class"]
         )
@@ -49,9 +45,7 @@ class TestExtractTaxonomy:
 
 
 class TestProcessDetection:
-    def test_classified_detection(
-        self, classified_detection: RawDetection
-    ) -> None:
+    def test_classified_detection(self, classified_detection: RawDetection) -> None:
         detection: Detection = process_detection(classified_detection)
 
         assert detection.status == DetectionStatus.CLASSIFIED
@@ -79,9 +73,7 @@ class TestProcessDetection:
         assert detection.detection_confidence == 0.1088
         assert detection.classification_confidence == 0.958
 
-    def test_unclassified_detection(
-        self, unclassified_detection: RawDetection
-    ) -> None:
+    def test_unclassified_detection(self, unclassified_detection: RawDetection) -> None:
         detection: Detection = process_detection(unclassified_detection)
 
         assert detection.status == DetectionStatus.UNCLASSIFIED
@@ -158,15 +150,9 @@ class TestProcessImage:
         assert processed_image.filename == "1159.jpg"
         assert processed_image.detections[0].taxonomy is not None
         assert processed_image.detections[2].taxonomy is not None
-        assert (
-            processed_image.detections[0].taxonomy.common_name
-            == "eastern chipmunk"
-        )
+        assert processed_image.detections[0].taxonomy.common_name == "eastern chipmunk"
         assert processed_image.detections[2].taxonomy.common_name == "animal"
-        assert (
-            processed_image.detections[1].status
-            == DetectionStatus.UNCLASSIFIED
-        )
+        assert processed_image.detections[1].status == DetectionStatus.UNCLASSIFIED
         assert processed_image.status == ImageStatus.PARTIALLY_CLASSIFIED
 
     def test_failed_image(self, failed_image: RawPrediction) -> None:

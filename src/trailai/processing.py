@@ -39,9 +39,7 @@ def process_detection(detection: RawDetection) -> Detection:
         processed_detection.status = DetectionStatus.UNCLASSIFIED
         return processed_detection
 
-    processed_detection.taxonomy = extract_taxonomy(
-        classification.get("class")
-    )
+    processed_detection.taxonomy = extract_taxonomy(classification.get("class"))
     processed_detection.classification_confidence = classification.get("score")
     processed_detection.status = DetectionStatus.CLASSIFIED
 

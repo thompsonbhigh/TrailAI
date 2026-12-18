@@ -142,9 +142,7 @@ def create_statistics(
                 ImagePrediction(
                     filepath=Path("path/image.jpg"),
                     status=ImageStatus.UNCLASSIFIED,
-                    detections=[
-                        Detection(status=DetectionStatus.UNCLASSIFIED)
-                    ],
+                    detections=[Detection(status=DetectionStatus.UNCLASSIFIED)],
                 ),
                 ImagePrediction(
                     filepath=Path("path/image.jpg"),

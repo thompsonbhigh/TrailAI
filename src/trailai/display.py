@@ -70,16 +70,12 @@ def display_summary(statistics: Statistics) -> None:
     )
     print("\t\tUnclassified:", statistics["images"][ImageStatus.UNCLASSIFIED])
     print("\t\tBlank:", statistics["images"][ImageStatus.BLANK])
-    print(
-        "\t\tNo Detections:", statistics["images"][ImageStatus.NO_DETECTIONS]
-    )
+    print("\t\tNo Detections:", statistics["images"][ImageStatus.NO_DETECTIONS])
     print("\t\tFailed:", statistics["images"][ImageStatus.FAILED])
     print()
     print("\tDETECTIONS")
     print("\t\tTotal:", statistics["detections"]["total"])
-    print(
-        "\t\tClassified:", statistics["detections"][DetectionStatus.CLASSIFIED]
-    )
+    print("\t\tClassified:", statistics["detections"][DetectionStatus.CLASSIFIED])
     print(
         "\t\tUnclassified:",
         statistics["detections"][DetectionStatus.UNCLASSIFIED],
