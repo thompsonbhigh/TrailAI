@@ -7,6 +7,11 @@ from trailai.display import display_image, display_summary
 from trailai.processing import process_image
 from trailai.reader import load_predictions
 from trailai.statistics import calculate_statistics
+from trailai.validation import (
+    prepare_output_directory,
+    validate_input_directory,
+    validate_predictions_file,
+)
 
 
 def main() -> int:
@@ -15,12 +20,30 @@ def main() -> int:
     args = parse_arguments()
 
     if args.input:
+        try:
+            validate_input_directory(args.input)
+        except (NotADirectoryError, FileNotFoundError) as error:
+            print(error, file=sys.stderr)
+            return 1
+
+        try:
+            prepare_output_directory(args.output)
+        except NotADirectoryError as error:
+            print(error, file=sys.stderr)
+            return 1
+
         print("Input:", args.input)
         print("Output:", args.output)
         print("Country:", args.country)
         print("State:", args.state)
 
         return 0
+
+    try:
+        validate_predictions_file(args.predictions)
+    except (FileNotFoundError, IsADirectoryError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
 
     prediction_data = load_predictions(args.predictions)
     images = []
