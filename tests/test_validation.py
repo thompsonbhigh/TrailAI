@@ -97,7 +97,7 @@ class TestOutputDirectory:
 
         assert directory.is_dir()
 
-    def test_output_directory_is_extensions_file(self, tmp_path: Path) -> None:
+    def test_output_directory_is_extensionless_file(self, tmp_path: Path) -> None:
         file = tmp_path / "file"
         file.touch()
 
