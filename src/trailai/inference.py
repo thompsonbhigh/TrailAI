@@ -24,4 +24,4 @@ def build_speciesnet_command(
 
 
 def run_speciesnet(command: list[str]) -> None:
-    subprocess.run(command, check=True)
+    subprocess.run(command, check=True, capture_output=True, text=True)
