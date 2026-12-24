@@ -51,6 +51,22 @@ class ImagePrediction:
         return self.filepath.name
 
 
+@dataclass
+class PerformanceMetrics:
+    inference_time: float | None
+    processing_time: float
+    total_time: float
+    image_count: int
+
+    @property
+    def images_per_second(self) -> float:
+        try:
+            result = self.image_count / self.total_time
+            return result
+        except ZeroDivisionError:
+            return 0.0
+
+
 Statistics = TypedDict(
     "Statistics",
     {

@@ -5,6 +5,7 @@ from trailai.models import (
     DetectionStatus,
     ImagePrediction,
     ImageStatus,
+    PerformanceMetrics,
     Taxonomy,
 )
 
@@ -83,3 +84,26 @@ class TestImage:
 
         assert image1.failures[0] == "FAILURE"
         assert image2.failures == []
+
+
+class TestPerformanceMetrics:
+    def test_zero_execution_time(self) -> None:
+        metrics: PerformanceMetrics = PerformanceMetrics(
+            inference_time=0.0, processing_time=0.0, total_time=0.0, image_count=100
+        )
+
+        assert metrics.images_per_second == 0.0
+
+    def test_zero_images(self) -> None:
+        metrics: PerformanceMetrics = PerformanceMetrics(
+            inference_time=10.0, processing_time=10.0, total_time=20.0, image_count=0
+        )
+
+        assert metrics.images_per_second == 0.0
+
+    def test_images_per_second_calculation(self) -> None:
+        metrics: PerformanceMetrics = PerformanceMetrics(
+            inference_time=None, processing_time=10.0, total_time=10.0, image_count=20
+        )
+
+        assert metrics.images_per_second == 2

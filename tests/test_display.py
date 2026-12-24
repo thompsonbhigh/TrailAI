@@ -3,12 +3,18 @@ from pathlib import Path
 import pytest
 from test_statistics import create_statistics
 
-from trailai.display import display_image, display_summary, format_confidence
+from trailai.display import (
+    display_image,
+    display_performance,
+    display_summary,
+    format_confidence,
+)
 from trailai.models import (
     Detection,
     DetectionStatus,
     ImagePrediction,
     ImageStatus,
+    PerformanceMetrics,
     Statistics,
     Taxonomy,
 )
@@ -255,3 +261,37 @@ def test_display_summary(capsys: pytest.CaptureFixture[str]) -> None:
 
     assert "Classified: 3" in captured.out
     assert "Unclassified: 2" in captured.out
+
+
+def test_performance_display_with_inference(capsys: pytest.CaptureFixture[str]) -> None:
+    metrics: PerformanceMetrics = PerformanceMetrics(
+        inference_time=5.0, processing_time=10.0, total_time=15.0, image_count=15
+    )
+
+    display_performance(metrics)
+
+    captured = capsys.readouterr()
+
+    assert "Inference Time: 5.000" in captured.out
+    assert "Processing Time: 10.000" in captured.out
+    assert "Total Time: 15.000" in captured.out
+    assert "Image Count: 15" in captured.out
+    assert "Images per Second: 1.000" in captured.out
+
+
+def test_performance_display_without_inference(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    metrics: PerformanceMetrics = PerformanceMetrics(
+        inference_time=None, processing_time=10.0, total_time=15.0, image_count=15
+    )
+
+    display_performance(metrics)
+
+    captured = capsys.readouterr()
+
+    assert "Inference Time: No inference" in captured.out
+    assert "Processing Time: 10.000" in captured.out
+    assert "Total Time: 15.000" in captured.out
+    assert "Image Count: 15" in captured.out
+    assert "Images per Second: 1.000" in captured.out

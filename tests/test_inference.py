@@ -1,9 +1,11 @@
+import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
-from trailai.inference import build_speciesnet_command
+from trailai.inference import build_speciesnet_command, run_speciesnet
 
 
 @pytest.mark.parametrize(
@@ -103,3 +105,43 @@ def test_command_without_region() -> None:
         "--predictions_json",
         "output/test_predictions.json",
     ]
+
+
+def test_run_speciesnet_success() -> None:
+    command: list[str] = [
+        sys.executable,
+        "-m",
+        "speciesnet.scripts.run_model",
+        "--folders",
+        "/input",
+        "--predictions_json",
+        "test_output/test_predictions.json",
+    ]
+
+    with patch("trailai.inference.subprocess.run") as mock_run:
+        run_speciesnet(command)
+
+        mock_run.assert_called_once_with(
+            command, check=True, capture_output=True, text=True
+        )
+
+
+def test_run_speciesnet_failure() -> None:
+    command: list[str] = [
+        sys.executable,
+        "-m",
+        "speciesnet.scripts.run_model",
+        "--folders",
+        "/input",
+        "--predictions_json",
+        "test_output/test_predictions.json",
+    ]
+
+    with patch(
+        "trailai.inference.subprocess.run",
+        side_effect=subprocess.CalledProcessError(1, command),
+    ):
+        with pytest.raises(subprocess.CalledProcessError) as exc_info:
+            run_speciesnet(command)
+
+        assert exc_info.value.returncode == 1

@@ -2,11 +2,13 @@
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from trailai.cli import parse_arguments
-from trailai.display import display_image, display_summary
+from trailai.display import display_image, display_performance, display_summary
 from trailai.inference import build_speciesnet_command, run_speciesnet
+from trailai.models import PerformanceMetrics
 from trailai.processing import process_image
 from trailai.reader import load_predictions
 from trailai.statistics import calculate_statistics
@@ -19,6 +21,9 @@ from trailai.validation import (
 
 def main() -> int:
     """Run the TrailAI prediction processing pipeline."""
+
+    total_time_start = time.perf_counter()
+    inference_time: float | None = None
 
     args = parse_arguments()
 
@@ -37,7 +42,10 @@ def main() -> int:
         )
 
         try:
+            inference_time_start = time.perf_counter()
             run_speciesnet(speciesnet_command)
+            inference_time_end = time.perf_counter()
+            inference_time = inference_time_end - inference_time_start
         except subprocess.CalledProcessError as error:
             print(
                 f"Error: SpeciesNet execution failed with exit code {error.returncode}",
@@ -54,6 +62,7 @@ def main() -> int:
         print(error, file=sys.stderr)
         return 1
 
+    processing_time_start = time.perf_counter()
     prediction_data = load_predictions(predictions_file)
     images = []
 
@@ -61,6 +70,7 @@ def main() -> int:
         images.append(process_image(prediction))
 
     statistics = calculate_statistics(images)
+    processing_time_end = time.perf_counter()
 
     print("{:=^50}".format(""))
     print("{:^50}".format("TRAIL AI"))
@@ -71,6 +81,16 @@ def main() -> int:
         display_image(image)
 
     display_summary(statistics)
+    total_time_end = time.perf_counter()
+
+    time_metrics: PerformanceMetrics = PerformanceMetrics(
+        inference_time=inference_time,
+        processing_time=processing_time_end - processing_time_start,
+        total_time=total_time_end - total_time_start,
+        image_count=len(images),
+    )
+
+    display_performance(time_metrics)
 
     return 0
 

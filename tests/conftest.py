@@ -187,3 +187,36 @@ def invalid_prediction() -> dict[str, object]:
         ],
         "model_version": "4.0.3a",
     }
+
+
+@pytest.fixture
+def small_full_prediction() -> dict[str, object]:
+    return {
+        "info": {"format_version": "20261015"},
+        "predictions": [
+            {
+                "filepath": "input_test/1600.jpg",
+                "detections": [
+                    {
+                        "category": "1",
+                        "label": "animal",
+                        "conf": 0.7391,
+                        "bbox": [0.5698, 0.6979, 0.0557, 0.0736],
+                        "raw_classifications": {
+                            "classes": [
+                                "b1352069-a39c-4a84-a949-60044271c0c1;aves;;;;;bird",
+                                "a92f5ecb-13d3-44b1-837f-d085d2e2ea19;aves;columbiformes;columbidae;;;columbidae family",
+                            ],
+                            "scores": [0.9506, 0.0134],
+                        },
+                        "processed_classification": {
+                            "class": "b1352069-a39c-4a84-a949-60044271c0c1;aves;;;;;bird",
+                            "score": 0.9506,
+                            "source": "classifier",
+                        },
+                    }
+                ],
+                "model_version": "4.0.3a",
+            }
+        ],
+    }

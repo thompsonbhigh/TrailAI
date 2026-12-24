@@ -4,6 +4,7 @@ from trailai.models import (
     DetectionStatus,
     ImagePrediction,
     ImageStatus,
+    PerformanceMetrics,
     Statistics,
 )
 
@@ -81,5 +82,23 @@ def display_summary(statistics: Statistics) -> None:
         statistics["detections"][DetectionStatus.UNCLASSIFIED],
     )
     print("\t\tBlank:", statistics["detections"][DetectionStatus.BLANK])
+
+
+def display_performance(metrics: PerformanceMetrics) -> None:
+    print()
+    print("{:=^50}".format(""))
+    print("{:^50}".format("PERFORMANCE"))
+    print("{:=^50}".format(""))
+    print()
+
+    if metrics.inference_time is not None:
+        print(f"\tInference Time: {metrics.inference_time:.3f}s")
+    else:
+        print("\tInference Time: No inference")
+
+    print(f"\tProcessing Time: {metrics.processing_time:.3f}s")
+    print(f"\tTotal Time: {metrics.total_time:.3f}s")
+    print(f"\tImage Count: {metrics.image_count}")
+    print(f"\tImages per Second: {metrics.images_per_second:.3f}")
     print()
     print("{:=^50}".format(""))
