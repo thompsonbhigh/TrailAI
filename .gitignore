@@ -1,21 +1,28 @@
-# Virtual environment
-.venv/
-
 # Python
+.venv/
 __pycache__/
 *.pyc
 
-# Image data
+# Testing
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Data
 input/
 output/
+input_test/
+output_test/
+datasets/
 
-# Model weights
-*.pt
-*.pth
-*.onnx
-
-# Environment variables
+# Environment
 .env
 
-htmlcov
-.coverage
+# Editor
+.vscode/
+.idea/
+
+# Archives
+*.zip
